@@ -56,6 +56,8 @@ run "16 MiB超" fail 'f=$(mktemp); head -c 16777217 /dev/zero > "$f"; h=$(sha256
 run "既存のファイルの変更" fail 'printf x >> "$existing"'
 run "既存のファイルの削除" fail 'git rm -q "$existing"'
 run "既存のファイルの名前の変更" fail 'git mv "$existing" "artifacts/$(basename "$other")x"'
+run "既存のファイルを実行可能にする" fail 'git update-index --chmod=+x "$existing"'
+run "実行可能なファイルの追加" fail 'p=$(add exec); git add "$p"; git update-index --chmod=+x "$p"'
 run "既存と同じ名前へ別のファイルを移す" fail 'git rm -q "$other"; cp "$existing" "$other"'
 if ln -s "$(basename "$existing")" artifacts/probe 2>/dev/null && [[ -L artifacts/probe ]]; then
   rm artifacts/probe
