@@ -22,14 +22,15 @@ fail() {
 
 cd "$(git rev-parse --show-toplevel)"
 
-# 1. 種類・名前・ハッシュ・大きさ。Gitが追跡しているファイルを、インデックスのモードとともに見る
+# 1. 種類・名前・ハッシュ・大きさ。Gitが追跡しているファイルを、インデックスのモードとともに見る。
+#    バイト列は作業ツリーではなくGitのblobから読む（改行の変換等の影響を受けない）
 count=0
 while IFS= read -r -d '' entry; do
   count=$((count + 1))
-  mode=${entry%% *}
+  read -r mode blob _ <<< "${entry%%$'	'*}"
   path=${entry#*$'	'}
   name=${path#artifacts/}
-  if [[ $mode != 100644 || -L $path || ! -f $path ]]; then
+  if [[ $mode != 100644 ]]; then
     fail "$path: 通常のファイル（モード100644）ではありません（モード$mode）"
     continue
   fi
@@ -37,11 +38,11 @@ while IFS= read -r -d '' entry; do
     fail "$path: 名前が「SHA-256の小文字16進64桁.bin」ではありません"
     continue
   fi
-  actual=$(sha256sum -- "$path" | cut -d' ' -f1)
+  actual=$(git cat-file blob "$blob" | sha256sum | cut -d' ' -f1)
   if [[ $actual != "${name%.bin}" ]]; then
     fail "$path: SHA-256が名前と一致しません（実際は $actual）"
   fi
-  size=$(stat -c %s -- "$path")
+  size=$(git cat-file -s "$blob")
   if ((size > max_size)); then
     fail "$path: ${size}バイトで、上限の${max_size}バイト（16 MiB）を超えています"
   fi
