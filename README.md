@@ -1,5 +1,56 @@
 # loj-artifacts
 
-Law of Japan（LoJ）の法令リポジトリが本文の根拠として記録する、原典資料の画像やPDF等（Artifact）を置く共通アーカイブです。
+Law of Japan（LoJ）の法令リポジトリが本文の根拠として記録する、原典資料の画像やPDF等（Artifact）を置く共通アーカイブです。官報や御署名原本の画像を、取得したときのバイト列のまま、そのSHA-256で引けるように置いています。
 
-準備中です。置き方と引き方は、ガイドラインの[原典の画像等を保存するとき](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md)と、[law-of-japan/loj-repository-management-guideline#42](https://github.com/law-of-japan/loj-repository-management-guideline/issues/42)を参照してください。
+このリポジトリは**暫定の置き場所**です。容量が1 GBに近づく前に、最終の置き場所（オブジェクトストレージ等）へ移します。決め方と規則の全体は、ガイドラインの[原典の画像等を保存するとき](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md)にあります。
+
+## 置き方
+
+- 画像等は`artifacts/<SHA-256の小文字16進64桁>.bin`に置きます。ファイル名がそのバイト列のSHA-256です。
+- 媒体型（JPEG等）によらず、拡張子は`.bin`です。媒体型は、法令リポジトリの記録（`mediaType`、`loj-history/v1alpha1`の間は`fixed`の文字列）で示します。
+- 1ファイルは16 MiB（16,777,216バイト）までです。
+- Git LFSは使いません。`.gitattributes`の`* -text`で、すべてのファイルを改行の変換から外しています。
+- 置いたファイルは、加えるだけで、変えたり消したりしません。
+
+どの法令のどの資料かは、このリポジトリには書きません。法令リポジトリの記録がハッシュでここを指します。
+
+## 引き方
+
+記録の`digest`が`sha256:<16進>`なら、次のURLで取得できます。リダイレクトしないので、[loj-validator](https://github.com/law-of-japan/loj-validator)の`--artifact-base`にそのまま渡せます。
+
+```text
+https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts/<16進>.bin
+```
+
+```sh
+loj-validator check REPO --check L3/sourceMatch --format json \
+  --artifact-base https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts
+```
+
+取得したバイト列は、必ずSHA-256を求めて記録の`digest`と照合してから使ってください（検査器は自動で照合します）。一致しないときや取得できないときは、[複製](#複製)から取り直し、このリポジトリのissueで報告してください。記録の`digest`は書き換えません。
+
+## 複製
+
+同じ内容を、GitHubとは別の事業者にも置いています。どの置き場所でも`artifacts/<16進>.bin`の形で引けます。
+
+| 置き場所 | 事業者 | ベースURL（`--artifact-base`） |
+|---|---|---|
+| 1次 | GitHub | `https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts` |
+
+<!-- 複製の行は、複製を作ったときに加える -->
+
+## 追加の手順
+
+ガイドラインの[追加の手順](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md#追加の手順)に従います。要点は次のとおりです。
+
+1. 公開元から取得したままのバイト列を使います。編集・再圧縮・切り抜きをしてはいけません。
+2. 公開元の利用条件を確かめ、再配布できない資料は加えません。
+3. 作業ブランチで`artifacts/<16進>.bin`を加えてPRを出します。PRには、その資料を記録する法令リポジトリのPR（または記録のあるコミット）、取得元（取得したURLと取得日）、利用条件の根拠を書きます。`main`へは、PRを通してだけ変更できます。
+4. CI（`check`）が、各ファイルのSHA-256がファイル名と一致すること、16 MiB以下であること、既存のファイルを変えたり消したりしていないことを確かめます。レビューでは、利用条件の根拠も確かめてからマージします。
+5. マージした後、すべての複製から同じファイルを取得し、SHA-256がファイル名と一致することを確かめます。揃うまで、その資料を引く法令リポジトリのPRはマージしません。
+
+手元で検査するときは、次を実行します（Git Bash等）。`BASE`を渡すと、そのコミットからの既存のファイルの変更・削除も確かめます。
+
+```sh
+bash scripts/check-artifacts.sh [BASE]
+```

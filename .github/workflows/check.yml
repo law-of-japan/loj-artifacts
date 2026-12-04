@@ -1,0 +1,31 @@
+name: check
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  artifacts:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: 名前とSHA-256の一致、既存のファイルの変更・削除を確かめる
+        env:
+          EVENT: ${{ github.event_name }}
+          PR_BASE: ${{ github.event.pull_request.base.sha }}
+          PUSH_BEFORE: ${{ github.event.before }}
+        run: |
+          base=
+          if [[ $EVENT == pull_request ]]; then
+            base=$PR_BASE
+          elif [[ $EVENT == push && -n $PUSH_BEFORE && ! $PUSH_BEFORE =~ ^0+$ ]]; then
+            base=$PUSH_BEFORE
+          fi
+          bash scripts/check-artifacts.sh "$base"
