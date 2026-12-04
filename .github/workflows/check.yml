@@ -28,6 +28,8 @@ jobs:
           if [[ $EVENT == pull_request ]]; then
             base=$PR_BASE
           elif [[ $EVENT == push && -n $PUSH_BEFORE && ! $PUSH_BEFORE =~ ^0+$ ]]; then
+            # mainはforce pushを禁じているので、直前のコミットは履歴にある。
+            # 無ければcheck-artifacts.shが理由を出して失敗する（黙って省かない）。
             base=$PUSH_BEFORE
           fi
           checker=scripts/check-artifacts.sh

@@ -52,12 +52,14 @@ run "変更なし" pass ':'
 run "ハッシュの不一致" fail 'printf x > artifacts/$(printf %064d 0).bin'
 run "名前の誤り（拡張子）" fail 'printf x > artifacts/x.jpg'
 run "名前の誤り（大文字）" fail 'p=$(add upper); mv "$p" "artifacts/$(basename "$p" .bin | tr a-f A-F).bin"'
+run "ちょうど16 MiB" pass 'f=$(mktemp); head -c 16777216 /dev/zero > "$f"; h=$(sha256sum "$f" | cut -d" " -f1); mv "$f" "artifacts/$h.bin"'
 run "16 MiB超" fail 'f=$(mktemp); head -c 16777217 /dev/zero > "$f"; h=$(sha256sum "$f" | cut -d" " -f1); mv "$f" "artifacts/$h.bin"'
 run "既存のファイルの変更" fail 'printf x >> "$existing"'
 run "既存のファイルの削除" fail 'git rm -q "$existing"'
 run "既存のファイルの名前の変更" fail 'git mv "$existing" "artifacts/$(basename "$other")x"'
-run "既存のファイルを実行可能にする" fail 'git update-index --chmod=+x "$existing"'
-run "実行可能なファイルの追加" fail 'p=$(add exec); git add "$p"; git update-index --chmod=+x "$p"'
+# core.filemodeがtrueの環境ではgit add -Aが作業ツリーのモードを読むので、chmodも行う
+run "既存のファイルを実行可能にする" fail 'chmod +x "$existing"; git update-index --chmod=+x "$existing"'
+run "実行可能なファイルの追加" fail 'p=$(add exec); chmod +x "$p"; git add "$p"; git update-index --chmod=+x "$p"'
 run "既存と同じ名前へ別のファイルを移す" fail 'git rm -q "$other"; cp "$existing" "$other"'
 if ln -s "$(basename "$existing")" artifacts/probe 2>/dev/null && [[ -L artifacts/probe ]]; then
   rm artifacts/probe
