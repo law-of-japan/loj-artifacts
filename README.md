@@ -27,11 +27,13 @@ loj-validator check REPO --check L3/sourceMatch --format json \
   --artifact-base https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts
 ```
 
-取得したバイト列は、必ずSHA-256を求めて記録の`digest`と照合してから使ってください（検査器は自動で照合します）。一致しないときや取得できないときは、[複製](#複製)から取り直し、このリポジトリのissueで報告してください。記録の`digest`は書き換えません。
+取得したバイト列は、必ずSHA-256を求めて記録の`digest`と照合してから使ってください（検査器は自動で照合します）。一致しないときや取得できないときは、[複製](#複製)（複製ができるまでは控え）から取り直し、このリポジトリのissueで報告してください。記録の`digest`は書き換えません。
 
 ## 複製
 
-同じ内容を、GitHubとは別の事業者にも置いています。どの置き場所でも`artifacts/<16進>.bin`の形で引けます。
+同じ内容を、GitHubとは別の事業者にも置きます。どの置き場所でも`artifacts/<16進>.bin`の形で引けます。
+
+**複製はまだありません**（[loj-repository-management-guideline#43](https://github.com/law-of-japan/loj-repository-management-guideline/issues/43)）。それまでは、ガイドラインの[複製ができるまで](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md#複製ができるまで)のとおり、管理者がGitHubの外に持つclone（控え）で補います。控えは公開していません。
 
 | 置き場所 | 事業者 | ベースURL（`--artifact-base`） |
 |---|---|---|
@@ -47,7 +49,7 @@ loj-validator check REPO --check L3/sourceMatch --format json \
 2. 公開元の利用条件を確かめ、再配布できない資料は加えません。
 3. 作業ブランチで`artifacts/<16進>.bin`を加えてPRを出します。PRには、その資料を記録する法令リポジトリのPR（または記録のあるコミット）、取得元（取得したURLと取得日）、利用条件の根拠を書きます。`main`へは、PRを通してだけ変更できます。
 4. CI（`check`）が、各ファイルが通常のファイルで、SHA-256がファイル名と一致すること、16 MiB以下であること、既存のファイルを変えたり消したりしていないことを確かめます。PRの検査には、PRの基点にある`scripts/check-artifacts.sh`を使います（PRでスクリプトを変えても、その変更はマージした後から効きます）。ただし、ワークフロー（`.github/`）はPRの側のものが動くので、PRが`.github/`や`scripts/`を変えるときは、検査を弱めていないかをレビューで確かめます。レビューでは、利用条件の根拠も確かめてからマージします。
-5. マージした後、すべての置き場所から同じファイルを取得し、SHA-256がファイル名と一致することを確かめます。[複製](#複製)の表の各ベースURLについて、次を実行します（ファイルを省くと、Gitが追跡する`artifacts/`のすべてのファイルを確かめます）。揃うまで、その資料を引く法令リポジトリのPRはマージしません。
+5. マージした後、すべての置き場所から同じファイルを取得し、SHA-256がファイル名と一致することを確かめます。複製ができるまでは、1次の置き場所での照合に加えて、控えを`main`まで進めて照合します（ガイドラインの[複製ができるまで](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md#複製ができるまで)）。[複製](#複製)の表の各ベースURLについて、次を実行します（ファイルを省くと、Gitが追跡する`artifacts/`のすべてのファイルを確かめます）。揃うまで、その資料を引く法令リポジトリのPRはマージしません。
 
    ```sh
    bash scripts/verify-replica.sh <ベースURL> [artifacts/<16進>.bin ...]
