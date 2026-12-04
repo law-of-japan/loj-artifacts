@@ -35,6 +35,10 @@ loj-validator check REPO --check L3/sourceMatch --format json \
 
 **複製はまだありません**（[loj-repository-management-guideline#43](https://github.com/law-of-japan/loj-repository-management-guideline/issues/43)）。それまでは、ガイドラインの[複製ができるまで](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md#複製ができるまで)のとおり、管理者がGitHubの外に持つclone（控え）で補います。控えは公開していません。
 
+控えを持つ人（GitHubのアカウント）：
+
+- [pinfort](https://github.com/pinfort)
+
 | 置き場所 | 事業者 | ベースURL（`--artifact-base`） |
 |---|---|---|
 | 1次 | GitHub | `https://raw.githubusercontent.com/law-of-japan/loj-artifacts/main/artifacts` |
