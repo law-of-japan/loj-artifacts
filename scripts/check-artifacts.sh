@@ -3,10 +3,11 @@
 #
 #   scripts/check-artifacts.sh [BASE]
 #
-# 1. artifacts/ のすべてのファイルについて、名前が「小文字16進64桁.bin」で、
-#    SHA-256が名前と一致し、16 MiB以下であることを確かめる。
-# 2. BASE（コミット）を渡したときは、BASEから作業ツリーのHEADまでの間に、
-#    artifacts/ の既存のファイルを変えたり、消したり、名前を変えたりしていないことを確かめる。
+# 1. artifacts/ のすべての項目について、通常のファイル（シンボリックリンク等でない）で、
+#    名前が「小文字16進64桁.bin」で、SHA-256が名前と一致し、16 MiB以下であることを確かめる。
+# 2. BASE（コミット）を渡したときは、BASEからHEADまでの間に、
+#    artifacts/ の既存のファイルを変えたり、消したり、名前を変えたりしていないこと、
+#    加えたファイルが通常のファイル（モード100644）であることを確かめる。
 #
 # 問題があれば一覧を出して終了コード1で終わる。
 set -euo pipefail
@@ -20,11 +21,15 @@ fail() {
 
 cd "$(git rev-parse --show-toplevel)"
 
-# 1. 名前・ハッシュ・大きさ
+# 1. 種類・名前・ハッシュ・大きさ
 count=0
 while IFS= read -r -d '' path; do
   count=$((count + 1))
   name=${path#artifacts/}
+  if [[ -L $path || ! -f $path ]]; then
+    fail "$path: 通常のファイルではありません（シンボリックリンク等）"
+    continue
+  fi
   if [[ ! $name =~ ^[0-9a-f]{64}\.bin$ ]]; then
     fail "$path: 名前が「SHA-256の小文字16進64桁.bin」ではありません"
     continue
@@ -37,21 +42,36 @@ while IFS= read -r -d '' path; do
   if ((size > max_size)); then
     fail "$path: ${size}バイトで、上限の${max_size}バイト（16 MiB）を超えています"
   fi
-done < <([[ -d artifacts ]] && find artifacts -type f -print0 | sort -z)
-echo "artifacts/ のファイル: ${count}件"
+done < <([[ -d artifacts ]] && find artifacts -mindepth 1 ! -type d -print0 | sort -z)
+echo "artifacts/ の項目: ${count}件"
 
 # 2. 既存のファイルの変更・削除
 if [[ $# -ge 1 && -n $1 ]]; then
   base=$1
-  # --no-renames: 名前の変更は「削除と追加」として出し、削除で検出する
-  while IFS=$'\t' read -r status path; do
+  if ! git cat-file -e "$base^{commit}" 2>/dev/null; then
+    echo "::error::基点のコミット $base が履歴にありません（fetch-depth: 0 で取得しているか確かめてください）"
+    exit 1
+  fi
+  # --raw -z: 「:旧モード 新モード 旧ID 新ID 状態」NUL パス NUL の並び。
+  # --no-renames: 名前の変更は「削除と追加」として出し、削除で検出する。
+  diff_out=$(mktemp)
+  git diff --no-renames --raw -z "$base" HEAD -- artifacts/ > "$diff_out"
+  while IFS= read -r -d '' meta && IFS= read -r -d '' path; do
+    read -r _ new_mode _ _ status <<< "$meta"
     case $status in
-      A) echo "追加: $path" ;;
+      A)
+        if [[ $new_mode != 100644 ]]; then
+          fail "$path: 加えたファイルのモードが${new_mode}です（100644の通常のファイルだけを加えます）"
+        else
+          echo "追加: $path"
+        fi
+        ;;
       D) fail "$path: 既存のファイルを消しています" ;;
       M | T) fail "$path: 既存のファイルを変えています" ;;
       *) fail "$path: 想定しない変更です（$status）" ;;
     esac
-  done < <(git diff --no-renames --name-status "$base" HEAD -- artifacts/)
+  done < "$diff_out"
+  rm -f "$diff_out"
 fi
 
 if ((errors > 0)); then
