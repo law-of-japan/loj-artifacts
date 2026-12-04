@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
+      - name: 検査スクリプトのテスト
+        run: bash scripts/test-check-artifacts.sh
       - name: 名前とSHA-256の一致、既存のファイルの変更・削除を確かめる
         env:
           EVENT: ${{ github.event_name }}
@@ -28,4 +30,12 @@ jobs:
           elif [[ $EVENT == push && -n $PUSH_BEFORE && ! $PUSH_BEFORE =~ ^0+$ ]]; then
             base=$PUSH_BEFORE
           fi
-          bash scripts/check-artifacts.sh "$base"
+          checker=scripts/check-artifacts.sh
+          # PRが検査スクリプトを弱めても素通りしないように、基点にあるスクリプトで検査する。
+          # スクリプトの変更は、マージした後のpushの検査から効く。
+          if [[ -n $base ]] && git cat-file -e "$base:scripts/check-artifacts.sh" 2>/dev/null; then
+            checker=$RUNNER_TEMP/check-artifacts.sh
+            git show "$base:scripts/check-artifacts.sh" > "$checker"
+            echo "基点 $base の検査スクリプトを使います"
+          fi
+          bash "$checker" "$base"
