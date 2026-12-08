@@ -68,3 +68,14 @@ bash scripts/check-artifacts.sh [BASE]
 ```
 
 検査スクリプトを変えたときは、`bash scripts/test-check-artifacts.sh`で、ハッシュの不一致や既存のファイルの変更・削除等を検出できることを確かめます（CIでも実行します）。
+
+## GitHub Actions の依存の固定
+
+ワークフローが使う Actions は、`.github/workflows/actions.lock` に記録したコミットで実行されます（[Workflow dependency lockfiles](https://docs.github.com/en/actions/concepts/security/workflow-dependency-lockfiles)、[loj-spec#249](https://github.com/law-of-japan/loj-spec/issues/249)）。このファイルは `gh actions-lock` が生成するもので、手で編集しません。
+
+- 準備：`gh extension install github/gh-actions-lock`
+- ワークフローを加えたとき、`uses:` を変えたとき：リポジトリの根で `gh actions-lock` を実行し、ワークフローと `actions.lock` の変更を同じPRに含めます。`@v4` のような参照は、`@v4.4.0` のような完全なタグに書き換わります。
+- 記録したコミットを上流の新しいコミットへ進めるとき：`gh actions-lock --relock` を実行します。
+- `--accept-moved` は、記録したコミットが上流から消えた理由を確かめるまで使いません。
+- PRでは、`verify-lockfile` ワークフローが `gh actions-lock --verify` で食い違いを検査します。手元では、`gh actions-lock --verify-local` でネットワークを使わずに確かめられます。
+- レビューでは、`actions.lock` の差分で、加わった・変わった依存の `commit` と出所（`owner_id`・`repo_id`）が意図したものかを確かめます。lockfile は意図しない変更を防ぐもので、依存が安全であることを保証するものではありません。
