@@ -18,6 +18,8 @@ jobs:
           fetch-depth: 0
       - name: 検査スクリプトのテスト
         run: bash scripts/test-check-artifacts.sh
+      - name: 同期スクリプトのテスト
+        run: bash scripts/test-sync-replica.sh
       - name: 名前とSHA-256の一致、既存のファイルの変更・削除を確かめる
         env:
           EVENT: ${{ github.event_name }}

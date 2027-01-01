@@ -1,0 +1,61 @@
+# mainに加わったファイルを、さくらのオブジェクトストレージの複製へ送り、取得して照合する
+# （loj-repository-management-guideline#43）。README.md の「複製への同期」を参照。
+name: sync-replica
+
+on:
+  push:
+    branches: [main]
+    paths: ['artifacts/**']
+  workflow_dispatch:
+    inputs:
+      files:
+        description: 対象のファイル（artifacts/<16進>.bin を空白で区切る）。空なら、すべてを送って照合する
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+# 途中で止めず、順に動かす
+concurrency:
+  group: sync-replica
+  cancel-in-progress: false
+
+jobs:
+  sync:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ENDPOINT: https://s3.isk01.sakurastorage.jp
+      BUCKET: loj-artifacts
+      FILES: ${{ inputs.files }}
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - name: まだないファイルを送る
+        env:
+          AWS_ACCESS_KEY_ID: ${{ secrets.SAKURA_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.SAKURA_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: jp-north-1
+          SENT_LIST: ${{ runner.temp }}/sent
+        run: |
+          read -r -a files <<< "$FILES"
+          bash scripts/sync-replica.sh "$ENDPOINT" "$BUCKET" "${files[@]}"
+      - name: 複製から取得して、SHA-256を照合する
+        # 送信の一部が失敗しても、送れたものは照合する。転送量を抑えるため、pushでは今回送ったものだけを照合する
+        if: ${{ !cancelled() }}
+        env:
+          EVENT: ${{ github.event_name }}
+          SENT_LIST: ${{ runner.temp }}/sent
+        run: |
+          read -r -a files <<< "$FILES"
+          if [[ $EVENT == push ]]; then
+            if [[ ! -s $SENT_LIST ]]; then
+              echo "今回送ったファイルはありません"
+              exit 0
+            fi
+            mapfile -t files < "$SENT_LIST"
+          fi
+          bash scripts/verify-replica.sh "$ENDPOINT/$BUCKET/artifacts" "${files[@]}"

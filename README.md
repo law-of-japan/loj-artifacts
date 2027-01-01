@@ -45,6 +45,16 @@ loj-validator check REPO --check L3/sourceMatch --format json \
 
 <!-- 複製の行は、複製を作ったときに加える -->
 
+### 複製への同期
+
+`main`に`artifacts/`のファイルが加わると、ワークフロー`sync-replica`が、さくらのオブジェクトストレージ（石狩第1サイト）のバケット`loj-artifacts`へ、まだないファイルを送ります。送った後、そのファイルを公開のURLから取得し、SHA-256がファイル名と一致することを確かめます。
+
+- 既存のファイルは、上書きも削除もしません。大きさが違うファイルがあれば、失敗して知らせます。
+- キーは`artifacts/<16進>.bin`のままで、ブラウザで開けるように、媒体の種類（`Content-Type`）と拡張子の付いた保存名を付けます。種類は先頭のバイトで判定します（JPEG・PDF・PNG。ほかは`application/octet-stream`）。
+- すべてのファイルを照合し直すときや、失敗した同期をやり直すときは、Actionsの画面から`sync-replica`を手動で実行します。`files`にファイルを書くと、それだけを対象にします。
+- 鍵は、Actionsのシークレット`SAKURA_ACCESS_KEY_ID`と`SAKURA_SECRET_ACCESS_KEY`に置きます。
+- スクリプトを変えたときは、`bash scripts/test-sync-replica.sh`で確かめます（通信しません。CIでも実行します）。
+
 ## 追加の手順
 
 ガイドラインの[追加の手順](https://github.com/law-of-japan/loj-repository-management-guideline/blob/master/docs/source-artifacts.md#追加の手順)に従います。要点は次のとおりです。
